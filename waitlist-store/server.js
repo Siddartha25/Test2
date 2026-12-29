@@ -101,8 +101,8 @@ async function api(req, res, url) {
   return json(res, 404, { error: 'not found' });
 }
 
-module.exports = { api, json };
-if (require.main === module) http.createServer(async (req, res) => {
+// Vercel's Node preset imports this file and intercepts listen(), so it must run unconditionally.
+http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
@@ -115,4 +115,4 @@ if (require.main === module) http.createServer(async (req, res) => {
     console.error(e);
     json(res, 500, { error: 'server error' });
   }
-}).listen(PORT, () => console.log(`Store: http://localhost:${PORT}  |  Admin: http://localhost:${PORT}/admin?key=${ADMIN_KEY}  |  storage: ${store.name}`));
+}).listen(PORT, () => console.log(`Store: http://localhost:${PORT}  |  Admin: http://localhost:${PORT}/admin?key=<ADMIN_KEY>  |  storage: ${store.name}`));
