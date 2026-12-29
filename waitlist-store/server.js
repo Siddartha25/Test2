@@ -14,7 +14,9 @@ const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 if (!process.env.VERCEL) fs.mkdirSync(DATA, { recursive: true });
 
 let mongoDb;
-const getDb = () => mongoDb ||= require('mongodb').MongoClient.connect(MONGODB_URI).then((c) => c.db(process.env.MONGODB_DB || 'waitlist'));
+const getDb = () => mongoDb ||= require('mongodb').MongoClient.connect(MONGODB_URI)
+  .then((c) => c.db(process.env.MONGODB_DB || 'waitlist'))
+  .catch((e) => { mongoDb = undefined; throw e; });
 
 const store = MONGODB_URI ? {
   name: 'mongodb',
@@ -101,9 +103,8 @@ async function api(req, res, url) {
   return json(res, 404, { error: 'not found' });
 }
 
-// Vercel's Node preset imports this file and intercepts listen(), so it must run unconditionally.
-http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+async function handler(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     let p = url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname;
@@ -113,6 +114,14 @@ http.createServer(async (req, res) => {
     fs.createReadStream(file).pipe(res);
   } catch (e) {
     console.error(e);
-    json(res, 500, { error: 'server error' });
+    if (!res.headersSent) json(res, 500, { error: 'server error' });
+    else res.end();
   }
-}).listen(PORT, () => console.log(`Store: http://localhost:${PORT}  |  Admin: http://localhost:${PORT}/admin?key=<ADMIN_KEY>  |  storage: ${store.name}`));
+}
+
+// Vercel invokes the exported handler; listen() is only for local development.
+module.exports = handler;
+
+if (!process.env.VERCEL) {
+  http.createServer(handler).listen(PORT, () => console.log(`Store: http://localhost:${PORT}  |  Admin: http://localhost:${PORT}/admin?key=<ADMIN_KEY>  |  storage: ${store.name}`));
+}
